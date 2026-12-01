@@ -229,6 +229,10 @@ export async function createExpense(
   });
 }
 
+export function remindOverdue(classId) {
+  return request(`/api/classes/${classId}/overdue-reminders`, { method: "POST" });
+}
+
 export async function payExpense(id) {
   return request(`/api/expenses/${id}/pay`, {
     method: "POST",

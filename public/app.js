@@ -34,6 +34,7 @@ import {
   payCharge,
   cancelCharge,
   createExpense,
+  remindOverdue,
   payExpense,
   cancelExpense,
   createFinancialTransaction,
@@ -2528,6 +2529,9 @@ function createExpenseForm(
     },
   });
 
+  const note = createElement("textarea", { attributes: { maxlength: "2000" } });
+  const payer = createElement("input", { attributes: { maxlength: "160" } });
+  const account = createElement("input", { attributes: { maxlength: "64", autocomplete: "off" } });
   const receiptInput = createElement("input", {
     attributes: {
       type: "file",
@@ -2568,6 +2572,7 @@ function createExpenseForm(
 
       await createExpense(classId, {
         expenseDate: dateInput.value,
+        note: note.value, payer: payer.value, account: account.value,
         title: titleInput.value.trim(),
         category: categoryInput.value.trim(),
         amount,
@@ -2620,6 +2625,9 @@ function createExpenseForm(
     text: t("expenses.receiptHelp"),
   }));
   form.insertBefore(receiptField, form.children[5]);
+  for (const [key, input] of [["note",note],["payer",payer],["account",account]]) {
+    form.insertBefore(createFinanceField("financial."+key,input), form.lastElementChild);
+  }
 
   return form;
 }
@@ -3428,6 +3436,19 @@ async function createFinancesView() {
           chargesTableContainer,
         );
 
+        if (canPay && currentClass.active !== false) {
+          const button = createFinanceActionButton("financial.remind", async () => {
+            if (!window.confirm(t("financial.confirmReminder"))) return;
+            button.disabled = true;
+            try {
+              const result = await remindOverdue(financesClassId);
+              window.alert(t("financial.reminderCount") + result.data.created + "\n" + t("financial.mailCount") + result.data.sent);
+            } catch (error) { window.alert(error.message); }
+            finally { button.disabled = false; }
+          });
+          chargesSection.prepend(button);
+        }
+
         const expensesSection =
           createElement("section", {
             className:
@@ -3479,6 +3500,11 @@ async function createFinancesView() {
                     item.status,
                   ),
               },
+              {
+                label: "financial.note", render: item => item.note || "—",
+              },
+              ...(canOperate ? [{ label: "financial.payer", render: item => item.payer || "—" }] : []),
+              ...(canPay ? [{ label: "financial.account", render: item => item.account || "—" }] : []),
               {
                 label: "financial.receipt",
                 render: (item) => {
@@ -3834,6 +3860,15 @@ async function createParentView() {
     content.replaceChildren(
       childrenTitle,
       childrenList,
+      createElement("h2", {className:"section-title", text:t("financial.expenses")}),
+      createFinanceTable([
+        {label:"parent.class",render:item=>item.className},
+        {label:"financial.expenseDate",render:item=>item.expenseDate},
+        {label:"financial.titleLabel",render:item=>item.title},
+        {label:"financial.category",render:item=>item.category},
+        {label:"financial.amount",render:item=>formatMoney(item.amount,item.currency,item.currencyDecimals)},
+        {label:"financial.note",render:item=>item.note || "—"},
+      ],result.data.expenses ?? [],t("common.noData")),
       chargesTitle,
     );
 

@@ -1,4 +1,5 @@
 import type { AuthContext } from "../../auth/types";
+import { expenseView } from "../../services/expense-view";
 import type { Env } from "../../types/env";
 import { getDb } from "../../db/client";
 import { createExpense } from "../../db/repositories/expenses";
@@ -115,6 +116,15 @@ export async function createExpenseHandler(
     );
   }
 
+  function optionalText(key: string, max: number) {
+    const value = input.get(key);
+    if (value === null) return null;
+    if (typeof value !== "string" || value.trim().length > max) throw new BadRequestError("Invalid " + key);
+    return value.trim() || null;
+  }
+  const note = optionalText("note", 2000);
+  const payer = optionalText("payer", 160);
+  const account = optionalText("account", 64);
   const bytes = new Uint8Array(await receipt.arrayBuffer());
   if (!isValidReceiptSignature(receiptMimeType, bytes)) {
     throw new BadRequestError(
@@ -137,6 +147,7 @@ export async function createExpenseHandler(
         title: (input.get("title") as string).trim(),
         category: (input.get("category") as string).trim(),
         amount: Number(input.get("amount")),
+        note, payer, account,
         receiptKey,
         receiptMimeType,
       },
@@ -151,7 +162,7 @@ export async function createExpenseHandler(
 
   return successResponse(
     {
-      expense,
+      expense: expenseView(expense, authContext.user),
     },
     201,
   );

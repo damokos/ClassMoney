@@ -201,6 +201,13 @@ const en = {
   },
 
   financial: {
+    mailCount: "Emails accepted for delivery: ",
+    note: "Note",
+    payer: "Paid by (beneficiary)",
+    account: "Beneficiary account number",
+    remind: "Remind parents of overdue payments",
+    confirmReminder: "Notify parents with overdue payments in this class? Each parent receives one reminder per day.",
+    reminderCount: "New notifications: ",
     title: "Finances",
     transactions: "Financial transactions",
     transaction: "Financial transaction",
@@ -258,6 +265,7 @@ const en = {
     deliveryFailed: "Email delivery failed; it will be retried with the next digest.",
     digestTimeHelp: "The send time uses local time and can be set in five-minute increments.",
     eventTitles: {
+      OVERDUE_REMINDER: "Overdue payment",
       CHARGE_ASSIGNED_OR_CANCELLED_FOR_MY_CHILD: "Payment item for your child",
       CHARGE_ASSIGNED_OR_CANCELLED: "Payment item updated",
       CHARGE_DUE_SOON: "Upcoming payment due date",

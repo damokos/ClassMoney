@@ -1,4 +1,5 @@
 import type { AuthContext } from "../../auth/types";
+import { expenseView } from "../../services/expense-view";
 import type { Env } from "../../types/env";
 import { getDb } from "../../db/client";
 import { getExpenseById } from "../../db/repositories/expenses";
@@ -54,6 +55,6 @@ export async function cancelExpenseHandler(
   await notifyExpenseCancelled(db, cancelledExpense);
 
   return successResponse({
-    expense: cancelledExpense,
+    expense: expenseView(cancelledExpense, authContext.user),
   });
 }

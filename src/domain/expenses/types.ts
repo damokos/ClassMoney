@@ -4,6 +4,9 @@ export type ExpenseStatus =
   | "CANCELLED";
 
 export interface Expense {
+  note: string | null;
+  payer: string | null;
+  account: string | null;
   id: number;
   classId: number;
   expenseDate: string;
@@ -22,6 +25,9 @@ export interface Expense {
 }
 
 export interface CreateExpenseInput {
+  note: string | null;
+  payer: string | null;
+  account: string | null;
   classId: number;
   expenseDate: string;
   title: string;

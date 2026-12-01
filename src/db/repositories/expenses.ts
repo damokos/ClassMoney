@@ -5,6 +5,9 @@ import type {
 } from "../../domain/expenses/types";
 
 interface ExpenseRow {
+  note: string | null;
+  payer: string | null;
+  account: string | null;
   id: number;
   class_id: number;
   expense_date: string;
@@ -25,6 +28,9 @@ interface ExpenseRow {
 function mapExpense(row: ExpenseRow): Expense {
   return {
     id: row.id,
+    note: row.note,
+    payer: row.payer,
+    account: row.account,
     classId: row.class_id,
     expenseDate: row.expense_date,
     title: row.title,
@@ -43,6 +49,7 @@ function mapExpense(row: ExpenseRow): Expense {
 }
 
 const EXPENSE_COLUMNS = `
+  note, payer, account,
   id,
   class_id,
   expense_date,
@@ -132,6 +139,7 @@ export async function createExpense(
   const row = await db
     .prepare(`
       INSERT INTO expenses (
+        note, payer, account,
         class_id,
         expense_date,
         title,
@@ -144,6 +152,7 @@ export async function createExpense(
         created_by
       )
       VALUES (
+        ?, ?, ?,
         ?,
         ?,
         ?,
@@ -158,6 +167,7 @@ export async function createExpense(
       RETURNING ${EXPENSE_COLUMNS}
     `)
     .bind(
+      input.note, input.payer, input.account,
       input.classId,
       input.expenseDate,
       input.title,

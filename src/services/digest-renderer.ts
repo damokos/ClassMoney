@@ -29,6 +29,7 @@ function eventAction(event: DigestEvent): string {
 function eventLabel(event: DigestEvent): string {
   const action = eventAction(event);
   const labels: Record<string, Record<string, string>> = {
+    OVERDUE_REMINDER: { created: "Lejárt befizetés" },
     USER_CREATED: { created: "Új felhasználó lépett be" },
     CHARGE_ASSIGNED_OR_CANCELLED_FOR_MY_CHILD: { created: "Új fizetendő tétel", cancelled: "Fizetendő tételt töröltek" },
     CHARGE_ASSIGNED_OR_CANCELLED: { created: "Új fizetendő tétel", cancelled: "Fizetendő tételt töröltek" },

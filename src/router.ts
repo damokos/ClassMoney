@@ -1,6 +1,7 @@
 import type { Env } from "./types/env";
 import { getAuthContext } from "./auth/context";
 import { meHandler } from "./api/me";
+import { remindOverdue } from "./api/overdue";
 import { listClassesHandler } from "./api/classes/list";
 import { getClassHandler } from "./api/classes/get";
 import { createClassHandler } from "./api/classes/create";
@@ -59,6 +60,9 @@ async function routeRequest(
       env,
       ctx,
     );
+
+    const reminder = pathname.match(/^\/api\/classes\/(\d+)\/overdue-reminders$/);
+    if (method === "POST" && reminder) return await remindOverdue(env, authContext, Number(reminder[1]));
 
     if (method === "GET" && pathname === "/api/me") {
       return meHandler(

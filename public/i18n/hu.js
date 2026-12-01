@@ -204,6 +204,13 @@ const hu = {
   },
 
   financial: {
+    mailCount: "Küldésre átvett e-mailek: ",
+    note: "Megjegyzés",
+    payer: "Ki fizette? (kedvezményezett)",
+    account: "Kedvezményezett számlaszáma",
+    remind: "Lejárt tartozások emlékeztetője",
+    confirmReminder: "Értesíted az osztály lejárt tartozással rendelkező szülőit? Egy szülő naponta egyszer kap emlékeztetőt.",
+    reminderCount: "Új értesítések száma: ",
     title: "Pénzügyek",
     transactions: "Pénzügyi tranzakciók",
     transaction: "Pénzügyi tranzakció",
@@ -266,6 +273,7 @@ const hu = {
     deliveryFailed: "Az emailküldés sikertelen; a következő összesítőnél újrapróbáljuk.",
     digestTimeHelp: "A küldési idő helyi idő szerint értendő, ötperces lépésekben.",
     eventTitles: {
+      OVERDUE_REMINDER: "Lejárt tartozás",
       CHARGE_ASSIGNED_OR_CANCELLED_FOR_MY_CHILD: "Befizetési tétel a gyermekedhez",
       CHARGE_ASSIGNED_OR_CANCELLED: "Befizetési tétel változása",
       CHARGE_DUE_SOON: "Közelgő befizetési határidő",

@@ -1,4 +1,5 @@
 import type { AuthContext } from "../../auth/types";
+import { expenseView } from "../../services/expense-view";
 import {
   hasGlobalRole,
   requireAnyClassRole,
@@ -89,7 +90,7 @@ export async function getFinancesHandler(
       balance: classRecord.balance,
     },
     charges,
-    expenses,
+    expenses: expenses.map(expense => expenseView(expense, user)),
     financialTransactions,
   });
 }
