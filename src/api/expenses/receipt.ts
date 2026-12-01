@@ -4,9 +4,11 @@ import { getDb } from "../../db/client";
 import { getExpenseByIdForClass } from "../../db/repositories/expenses";
 import {
   requireAuthenticatedUser,
-  requireAnyClassRole,
+  hasClassRole,
 } from "../../auth/authorization";
 import { BadRequestError, NotFoundError } from "../../http/errors";
+
+import { requireParentLink } from "./parent";
 
 const RECEIPT_EXTENSIONS: Record<string, string> = {
   "application/pdf": "pdf",
@@ -38,11 +40,11 @@ export async function getExpenseReceiptHandler(
   );
   if (!expense) throw new NotFoundError("Receipt not found");
 
-  requireAnyClassRole(
-    authContext.user,
-    classId,
-    ["PARENT_REPRESENTATIVE", "TREASURER"],
-  );
+  if (!hasClassRole(authContext.user,classId,"TREASURER") &&
+      !hasClassRole(authContext.user,classId,"PARENT_REPRESENTATIVE")) {
+    await requireParentLink(env.DB,authContext.user.id,classId);
+    if (expense.status === "CANCELLED") throw new NotFoundError("Receipt not found");
+  }
 
   const extension = RECEIPT_EXTENSIONS[expense.receiptMimeType];
   if (

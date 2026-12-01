@@ -35,6 +35,7 @@ import {
   cancelCharge,
   createExpense,
   remindOverdue,
+  getParentExpenses,
   payExpense,
   cancelExpense,
   createFinancialTransaction,
@@ -92,12 +93,12 @@ const navigationItems = [
     key: "finances",
     translationKey: "finances",
     visible: (user) =>
-      user?.roles?.some(
+      myChildren.length > 0 || Boolean(user?.roles?.some(
         (role) =>
           role.role === "ADMIN" ||
           role.role === "PARENT_REPRESENTATIVE" ||
           role.role === "TREASURER",
-      ) ?? false,
+      )),
   },
   {
     key: "parent",
@@ -1943,7 +1944,7 @@ async function createChildrenView() {
       const option = createElement(
         "option",
         {
-          text: `${classItem.code} – ${classItem.displayName}`,
+          text: classItem.code ? `${classItem.code} – ${classItem.displayName}` : classItem.displayName,
           attributes: {
             value: String(
               classItem.id,
@@ -3031,6 +3032,39 @@ async function createFinancesView() {
   let currentClass = null;
   let currentChildren = [];
   let chargeSearchQuery = "";
+  const openBlocks = new Set();
+
+  function fold(body, key, count) {
+    const details = createElement("details", {className: "finance-disclosure"});
+    const stateKey = financesClassId + "/" + key;
+    details.open = openBlocks.has(stateKey);
+    const summary = createElement("summary");
+    summary.append(createElement("strong", {text:t(key)}),
+      createElement("small", {text: count + " " + t("financial.itemCount")}));
+    const header = body.querySelector(".finance-section-header");
+    header?.querySelector(".finance-section-heading")?.remove();
+    if (header && !header.children.length) header.remove();
+    details.append(summary,body);
+    details.addEventListener("toggle", () => {
+      if (details.open) openBlocks.add(stateKey);
+      else openBlocks.delete(stateKey);
+    });
+    return details;
+  }
+
+  function parentTable(rows, classId) {
+    return createFinanceTable([
+      {label:"financial.titleLabel",render:r=>r.title},
+      {label:"financial.category",render:r=>r.category},
+      {label:"financial.expenseDate",render:r=>r.expenseDate},
+      {label:"financial.note",render:r=>r.note || "—"},
+      {label:"financial.amount",render:r=>formatMoney(r.amount,r.currency,r.currencyDecimals)},
+      {label:"financial.receipt",render:r=>createElement("a", {
+        text:t("expenses.openReceipt"),
+        attributes:{href:`/api/classes/${classId}/expenses/${r.id}/receipt`,target:"_blank",rel:"noopener noreferrer"}
+      })},
+    ],rows,t("common.noData"));
+  }
 
   const showForm = (form) => {
     const existingForm =
@@ -3064,6 +3098,19 @@ async function createFinancesView() {
       }
 
       try {
+        const requestedClass = financesClassId;
+        const staff = canOperateClassFinances(requestedClass) || currentUser.roles.some(r => r.role === "ADMIN");
+        cancelledLabel.hidden = !staff;
+        content.replaceChildren();
+        section.querySelector(".finance-form")?.remove();
+        if (!staff) {
+          const result = await getParentExpenses(requestedClass);
+          if (requestedClass !== financesClassId) return;
+          const rows = result.data.expenses;
+          description.textContent = classSelect.selectedOptions[0]?.textContent || "";
+          content.replaceChildren(fold(parentTable(rows, requestedClass), "financial.expenses", rows.length));
+          return;
+        }
         const result =
           await getFinances(
             financesClassId,
@@ -3079,6 +3126,7 @@ async function createFinancesView() {
           );
         }
 
+        if (requestedClass !== financesClassId) return;
         currentClass = data.class;
 
         const childrenResult =
@@ -3087,6 +3135,7 @@ async function createFinancesView() {
             false,
           );
 
+        if (requestedClass !== financesClassId) return;
         currentChildren =
           childrenResult?.data?.children ?? [];
 
@@ -3609,9 +3658,9 @@ async function createFinancesView() {
 
         content.replaceChildren(
           summary,
-          chargesSection,
-          expensesSection,
-          transactionsSection,
+          fold(chargesSection,"financial.charges",charges.length),
+          fold(expensesSection,"financial.expenses",expenses.length),
+          fold(transactionsSection,"financial.transactions",financialTransactions.length),
         );
       } catch (error) {
         console.error(
@@ -3650,6 +3699,11 @@ async function createFinancesView() {
 
     const classes =
       result?.data?.classes ?? [];
+    for (const child of myChildren) {
+      if (!classes.some(item => item.id === child.classId)) {
+        classes.push({id:child.classId,displayName:child.classDisplayName});
+      }
+    }
 
     classSelect.replaceChildren();
 
@@ -3657,7 +3711,7 @@ async function createFinancesView() {
       const option = createElement(
         "option",
         {
-          text: `${classItem.code} – ${classItem.displayName}`,
+          text: classItem.code ? `${classItem.code} – ${classItem.displayName}` : classItem.displayName,
           attributes: {
             value: String(
               classItem.id,

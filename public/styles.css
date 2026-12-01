@@ -1,3 +1,15 @@
+.finance-disclosure {
+  padding: 1rem;
+  margin-block: .75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: .75rem;
+}
+.finance-disclosure > summary { cursor: pointer; }
+.finance-disclosure > summary strong { font-size: 1.15rem; }
+.finance-disclosure > summary small { display: block; margin-inline-start: 1.2rem; }
+.finance-disclosure[open] > summary { margin-block-end: 1rem; }
+.checkbox-label[hidden] { display: none; }
+
 :root {
   --color-primary: #2563eb;
   --color-primary-dark: #1d4ed8;

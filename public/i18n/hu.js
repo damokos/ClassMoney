@@ -204,6 +204,7 @@ const hu = {
   },
 
   financial: {
+    itemCount: "tétel",
     mailCount: "Küldésre átvett e-mailek: ",
     note: "Megjegyzés",
     payer: "Ki fizette? (kedvezményezett)",

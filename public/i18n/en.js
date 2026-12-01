@@ -201,6 +201,7 @@ const en = {
   },
 
   financial: {
+    itemCount: "items",
     mailCount: "Emails accepted for delivery: ",
     note: "Note",
     payer: "Paid by (beneficiary)",
