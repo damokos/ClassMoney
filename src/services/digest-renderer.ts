@@ -109,7 +109,12 @@ export function renderDigest(input: {
   ownChildIds: number[];
   appUrl?: string;
 }): { subject: string; html: string; text: string } {
-  const { templates, role, recipientName, appUrl } = input;
+  const { templates, role, recipientName } = input;
+  const reminder = input.events.length === 1 && input.events[0].code === "OVERDUE_REMINDER" &&
+    Array.isArray(input.events[0].payload.items);
+  const reminderLink = input.events.find(event => event.code === "OVERDUE_REMINDER")?.payload.appUrl;
+  const appUrl = reminder && typeof reminderLink === "string" ? reminderLink :
+    input.appUrl || (typeof reminderLink === "string" ? reminderLink : undefined);
   const uniqueEvents = new Map<string, DigestEvent>();
   for (const event of input.events) {
     const isOverlappingChargeNotice = event.entityId !== null && (
@@ -122,15 +127,20 @@ export function renderDigest(input: {
     const previous = uniqueEvents.get(key);
     if (!previous || event.code === "CHARGE_ASSIGNED_OR_CANCELLED") uniqueEvents.set(key, event);
   }
-  const events = [...uniqueEvents.values()];
+  const events = [...uniqueEvents.values()].flatMap(event => {
+    if (event.code !== "OVERDUE_REMINDER" || !Array.isArray(event.payload.items)) return [event];
+    return event.payload.items.map((item: Record<string, unknown>) => ({
+      ...event, payload: {...event.payload, ...item},
+    }));
+  });
   const ownChildIds = new Set(input.ownChildIds);
-  const title = role === "parent"
+  const title = reminder ? "Emlékeztető – lejárt befizetések" : role === "parent"
     ? `Napi értesítés – ${recipientName || "gyermekeid"} pénzügyeiről`
     : role === "szmk" ? "Napi SZMK összefoglaló"
     : role === "treasurer" ? "Napi pénztárosi összefoglaló"
         : role === "admin" ? "Napi adminisztrátori összefoglaló"
           : "Napi pénzügyi összefoglaló";
-  const intro = role === "parent"
+  const intro = reminder ? "Az alábbi tételek fizetési határideje lejárt. Ha már utaltál, kérjük, egyeztess a pénztárossal." : role === "parent"
     ? "Az elmúlt napban az alábbi változások történtek a hozzád kapcsolódó gyermekek pénzügyeiben."
     : role === "szmk"
       ? "Az elmúlt napban az alábbi, osztályszintű pénzügyi változások történtek."
@@ -142,12 +152,12 @@ export function renderDigest(input: {
     return typeof childId === "number" && ownChildIds.has(childId);
   });
   const roleEvents = role === "parent" ? events : events.filter((event) => !ownChildEvents.includes(event));
-  const content = role === "parent"
+  const content = reminder || role === "parent"
     ? renderParentContent(events)
     : `${renderRoleTable(ownChildEvents, "Saját gyermekeidet érintő események", role)}${renderRoleTable(roleEvents, "További osztályszintű események", role)}`;
   const renderTextLines = (rows: DigestEvent[]) => rows.map((event) => {
     const payload = event.payload;
-    const child = role === "parent" ? "" : `${typeof payload.childName === "string" ? payload.childName : typeof payload.email === "string" ? payload.email : "—"} | `;
+    const child = role === "parent" && event.code !== "OVERDUE_REMINDER" ? "" : `${typeof payload.childName === "string" ? payload.childName : typeof payload.email === "string" ? payload.email : "—"} | `;
     const className = typeof payload.className === "string" ? payload.className : "—";
     const detail = event.code === "USER_CREATED" ? "Első belépés" : typeof payload.title === "string" ? payload.title : typeof payload.description === "string" ? payload.description : "—";
     return `${child}${eventLabel(event)} | ${className} | ${detail} | ${formatMoney(event)} | ${formatDate(eventDate(event))}`;
@@ -158,16 +168,11 @@ export function renderDigest(input: {
         ownChildEvents.length ? `Saját gyermekeidet érintő események:\n${renderTextLines(ownChildEvents)}` : "",
         roleEvents.length ? `További osztályszintű események:\n${renderTextLines(roleEvents)}` : "",
       ].filter(Boolean).join("\n\n");
-  let html = templates.html
-    .replaceAll("{{TITLE}}", escapeHtml(title))
-    .replaceAll("{{INTRO}}", escapeHtml(intro))
-    .replaceAll("{{CONTENT}}", content)
-    .replaceAll("{{APP_URL}}", escapeHtml(appUrl ?? ""));
-  let text = templates.text
-    .replaceAll("{{TITLE}}", title)
-    .replaceAll("{{INTRO}}", intro)
-    .replaceAll("{{CONTENT}}", lines)
-    .replaceAll("{{APP_URL}}", appUrl ?? "");
+  function fill(template: string, values: Record<string,string>) {
+    return template.replace(/{{(TITLE|INTRO|CONTENT|APP_URL)}}/g, (_, key: string) => values[key]);
+  }
+  let html = fill(templates.html, {TITLE:escapeHtml(title), INTRO:escapeHtml(intro), CONTENT:content, APP_URL:escapeHtml(appUrl ?? "")});
+  let text = fill(templates.text, {TITLE:title, INTRO:intro, CONTENT:lines, APP_URL:appUrl ?? ""});
   if (!appUrl) {
     html = html.replace(/<a class="button" href="">.*?<\/a>/s, "");
     text = text.replace(/\nClassMoney:\n\n/, "");

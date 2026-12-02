@@ -64,7 +64,7 @@ async function routeRequest(
     );
 
     const reminder = pathname.match(/^\/api\/classes\/(\d+)\/overdue-reminders$/);
-    if (method === "POST" && reminder) return await remindOverdue(env, authContext, Number(reminder[1]));
+    if (method === "POST" && reminder) return await remindOverdue(env, authContext, Number(reminder[1]), url.origin);
 
     if (method === "GET" && pathname === "/api/me") {
       return meHandler(
