@@ -32,12 +32,13 @@ export async function payExpense(
         paid_at = ?,
         paid_by = ?
       WHERE id = ?
-        AND status = 'UNPAID'
+        AND status = 'UNPAID' AND amount = ?
     `)
     .bind(
       paidAt,
       paidBy,
       expenseId,
+      expense.amount,
     );
 
   const balanceTransaction = db

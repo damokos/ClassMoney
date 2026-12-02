@@ -23,6 +23,7 @@ import { getInstitutionNameHandler, setInstitutionNameHandler } from "./api/sett
 import { getNotificationsHandler, getNotificationSettingsHandler, saveNotificationSettingsHandler, markNotificationReadHandler, markAllNotificationsReadHandler } from "./api/notifications";
 import { payChargeHandler } from "./api/charges/pay";
 import { createExpenseHandler } from "./api/expenses/create";
+import { editExpense } from "./api/expenses/edit";
 import { parentExpenses } from "./api/expenses/parent";
 import { getExpenseReceiptHandler } from "./api/expenses/receipt";
 import { payExpenseHandler } from "./api/expenses/pay";
@@ -301,6 +302,9 @@ async function routeRequest(
         authContext,
       );
     }
+
+    const edit = pathname.match(/^\/api\/classes\/(\d+)\/expenses\/(\d+)$/);
+    if (method === "PATCH" && edit) return await editExpense(request,env.DB,authContext,Number(edit[1]),Number(edit[2]));
 
     const classExpensesMatch = pathname.match(
       /^\/api\/classes\/(\d+)\/expenses$/,

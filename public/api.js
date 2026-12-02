@@ -237,6 +237,12 @@ export function remindOverdue(classId) {
   return request(`/api/classes/${classId}/overdue-reminders`, { method: "POST" });
 }
 
+export function editExpense(classId, id, fields) {
+  return request(`/api/classes/${classId}/expenses/${id}`, {
+    method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(fields),
+  });
+}
+
 export async function payExpense(id) {
   return request(`/api/expenses/${id}/pay`, {
     method: "POST",

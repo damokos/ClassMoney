@@ -34,6 +34,7 @@ import {
   payCharge,
   cancelCharge,
   createExpense,
+  editExpense,
   remindOverdue,
   getParentExpenses,
   payExpense,
@@ -2493,6 +2494,7 @@ function createExpenseForm(
   classItem,
   onSaved,
   onCancel,
+  expense = null,
 ) {
   const dateInput = createElement("input", {
     attributes: {
@@ -2541,8 +2543,21 @@ function createExpenseForm(
     },
   });
 
+  if (expense) {
+    dateInput.value = expense.expenseDate;
+    titleInput.value = expense.title;
+    categoryInput.value = expense.category;
+    amountInput.value = (expense.amount / 10 ** classItem.currencyDecimals).toFixed(classItem.currencyDecimals);
+    note.value = expense.note ?? "";
+    payer.value = expense.payer ?? "";
+    account.value = expense.account ?? "";
+    if (expense.status === "PAID") {
+      amountInput.disabled = dateInput.disabled = account.disabled = true;
+    }
+  }
+
   const { form } = createFinanceFormShell(
-    "financial.createExpense",
+    expense ? "expenses.edit" : "financial.createExpense",
     async () => {
       const amount = parseMoneyInput(
         amountInput.value,
@@ -2553,6 +2568,18 @@ function createExpenseForm(
         throw new Error(
           t("errors.validation"),
         );
+      }
+
+      const fields = {
+        expenseDate: dateInput.value, title: titleInput.value.trim(),
+        category: categoryInput.value.trim(), amount,
+        note: note.value, payer: payer.value, account: account.value,
+      };
+      if (expense) {
+        const original = Object.fromEntries([...Object.keys(fields),"status"].map(key => [key,expense[key]]));
+        await editExpense(classId,expense.id,{...fields,original});
+        await onSaved();
+        return;
       }
 
       const receipt = receiptInput.files?.[0];
@@ -2571,14 +2598,7 @@ function createExpenseForm(
         throw new Error(t("expenses.receiptInvalidType"));
       }
 
-      await createExpense(classId, {
-        expenseDate: dateInput.value,
-        note: note.value, payer: payer.value, account: account.value,
-        title: titleInput.value.trim(),
-        category: categoryInput.value.trim(),
-        amount,
-        receipt,
-      });
+      await createExpense(classId, {...fields,receipt});
 
       await onSaved();
     },
@@ -2625,6 +2645,12 @@ function createExpenseForm(
     className: "form-help",
     text: t("expenses.receiptHelp"),
   }));
+  if (expense) {
+    receiptField.replaceChildren(createElement("a", {
+      text:t("expenses.openReceipt"),
+      attributes:{href:`/api/classes/${classId}/expenses/${expense.id}/receipt`,target:"_blank",rel:"noopener noreferrer"},
+    }));
+  }
   form.insertBefore(receiptField, form.children[5]);
   for (const [key, input] of [["note",note],["payer",payer],["account",account]]) {
     form.insertBefore(createFinanceField("financial."+key,input), form.lastElementChild);
@@ -2831,6 +2857,7 @@ function createFinanceRowActions(
   canOperate,
   canPay,
   onReload,
+  onEdit = null,
 ) {
   const actions = createElement("div", {
     className: "table-actions",
@@ -2914,6 +2941,9 @@ function createFinanceRowActions(
     );
   }
 
+  if (onEdit && canPay && item.status !== "CANCELLED") {
+    actions.append(createFinanceActionButton("common.edit",onEdit,"button button-secondary"));
+  }
   return actions.childNodes.length > 0
     ? actions
     : "—";
@@ -3504,14 +3534,7 @@ async function createFinancesView() {
               "finance-section",
           });
 
-        expensesSection.append(
-          createFinanceSectionTitle(
-            "financial.expenses",
-            expenses.length,
-            createExpenseButton,
-          ),
-          createFinanceTable(
-            [
+        const expenseColumns = [
               {
                 label:
                   "financial.titleLabel",
@@ -3579,9 +3602,27 @@ async function createFinancesView() {
                     canOperate,
                     canPay,
                     loadFinances,
+                    () => showForm(createExpenseForm(financesClassId,currentClass,loadFinances,
+                      () => section.querySelector(".finance-form")?.remove(), item)),
                   ),
               },
-            ],
+        ];
+        if (canPay) {
+          const order = [
+            "financial.titleLabel", "financial.amount", "financial.status", "financial.expenseDate", "financial.actions",
+            "financial.payer", "financial.account", "financial.category", "financial.note", "financial.receipt",
+          ];
+          expenseColumns.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
+        }
+
+        expensesSection.append(
+          createFinanceSectionTitle(
+            "financial.expenses",
+            expenses.length,
+            createExpenseButton,
+          ),
+          createFinanceTable(
+            expenseColumns,
             expenses,
             t("common.noData"),
           ),
