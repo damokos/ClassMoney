@@ -4375,12 +4375,15 @@ async function createNotificationsView() {
     const timeGroup = createElement("div", { className: "notification-setting-row" });
     const timeLabel = createElement("label", { text: t("notifications.dailyDigestTime"), attributes: { for: "notification-digest-time" } });
     const timeInput = createElement("input", { attributes: { id: "notification-digest-time", type: "time", step: "300", value: settings.digestTime } });
+    const canSetSchedule = currentUser.roles.some(r => r.role === "PARENT_REPRESENTATIVE" && r.classId !== null);
+    timeInput.disabled = !canSetSchedule;
     timeInput.value = settings.digestTime;
     const timeHelp = createElement("small", { text: t("notifications.digestTimeHelp") });
     timeGroup.append(timeLabel, timeInput, timeHelp);
     const timezoneGroup = createElement("div", { className: "notification-setting-row" });
     const timezoneLabel = createElement("label", { text: t("notifications.timezone"), attributes: { for: "notification-timezone" } });
     const timezoneInput = createElement("input", { attributes: { id: "notification-timezone", type: "text", value: settings.timezone, autocomplete: "off" } });
+    timezoneInput.disabled = !canSetSchedule;
     timezoneInput.value = settings.timezone;
     timezoneGroup.append(timezoneLabel, timezoneInput);
     const typeHeading = createElement("h3", { className: "section-title", text: t("notifications.eventEmailSettings") });
@@ -4402,10 +4405,12 @@ async function createNotificationsView() {
       try {
         await saveNotificationSettings({
           emailEnabled: emailEnabled.checked,
-          digestTime: timeInput.value,
-          timezone: timezoneInput.value.trim(),
+          ...(canSetSchedule && (settings.digestTime !== timeInput.value || settings.timezone !== timezoneInput.value.trim())
+            ? { schedule: {digestTime: timeInput.value, timezone: timezoneInput.value.trim()} } : {}),
           preferences: Object.fromEntries([...preferences].map(([code, input]) => [code, input.checked])),
         });
+        settings.digestTime = timeInput.value;
+        settings.timezone = timezoneInput.value.trim();
         saveStatus.textContent = t("notifications.settingsSaved");
       } catch (error) { saveStatus.textContent = error.message || t("messages.operationFailed"); }
     });

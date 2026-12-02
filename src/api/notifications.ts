@@ -1,7 +1,7 @@
 import type { AuthContext } from "../auth/types";
 import { requireAuthenticatedUser } from "../auth/authorization";
 import { getDb } from "../db/client";
-import { BadRequestError, NotFoundError } from "../http/errors";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../http/errors";
 import { successResponse } from "../http/response";
 import { getNotificationSettings, listNotificationTypes, listNotifications, saveNotificationSettings } from "../db/repositories/notifications";
 import type { Env } from "../types/env";
@@ -26,9 +26,15 @@ export async function saveNotificationSettingsHandler(request: Request, env: Env
   if (!body || typeof body !== "object") throw new BadRequestError("Request body must be an object");
   const input = body as Record<string, unknown>;
   if (typeof input.emailEnabled !== "boolean") throw new BadRequestError("Email enabled must be a boolean");
-  if (typeof input.digestTime !== "string" || !/^(?:[01]\d|2[0-3]):[0-5](?:0|5)$/.test(input.digestTime)) throw new BadRequestError("Digest time must be in five-minute intervals");
-  if (typeof input.timezone !== "string" || input.timezone.length > 100) throw new BadRequestError("Timezone is invalid");
-  try { new Intl.DateTimeFormat("en", { timeZone: input.timezone }); } catch { throw new BadRequestError("Timezone is invalid"); }
+  let schedule;
+  if (input.schedule !== undefined) {
+    if (!auth.user.roles.some(r => r.role === "PARENT_REPRESENTATIVE" && r.classId !== null)) throw new ForbiddenError("SZMK jogosultság szükséges");
+    const {digestTime, timezone} = (input.schedule ?? {}) as Record<string, unknown>;
+    if (typeof digestTime !== "string" || !/^(?:[01]\d|2[0-3]):[0-5][05]$/.test(digestTime)) throw new BadRequestError("Invalid digest time");
+    if (typeof timezone !== "string" || !timezone || timezone.length > 100) throw new BadRequestError("Invalid timezone");
+    try { new Intl.DateTimeFormat("en", {timeZone: timezone}); } catch { throw new BadRequestError("Invalid timezone"); }
+    schedule = {digestTime, timezone};
+  }
   if (!input.preferences || typeof input.preferences !== "object" || Array.isArray(input.preferences)) throw new BadRequestError("Notification preferences must be an object");
   const db = getDb(env);
   const types = await listNotificationTypes(db);
@@ -40,10 +46,8 @@ export async function saveNotificationSettingsHandler(request: Request, env: Env
   const current = await getNotificationSettings(db, auth.user.id);
   await saveNotificationSettings(db, auth.user.id, {
     emailEnabled: input.emailEnabled,
-    digestTime: input.digestTime,
-    timezone: input.timezone,
     preferences: { ...current.preferences, ...preferences } as Record<string, boolean>,
-  });
+  }, schedule);
   return successResponse({ saved: true });
 }
 

@@ -272,7 +272,7 @@ const hu = {
     unread: "Olvasatlan",
     read: "Olvasott",
     deliveryFailed: "Az emailküldés sikertelen; a következő összesítőnél újrapróbáljuk.",
-    digestTimeHelp: "A küldési idő helyi idő szerint értendő, ötperces lépésekben.",
+    digestTimeHelp: "Minden felhasználóra közös időpont. Az SZMK-tagok ötperces lépésekben módosíthatják.",
     eventTitles: {
       OVERDUE_REMINDER: "Lejárt tartozás",
       CHARGE_ASSIGNED_OR_CANCELLED_FOR_MY_CHILD: "Befizetési tétel a gyermekedhez",

@@ -12,6 +12,13 @@ export interface NotificationSettings {
   preferences: Record<string, boolean>;
 }
 
+export async function getDigestSchedule(db: D1Database) {
+  const schedule = await db.prepare("SELECT digest_time AS digestTime, timezone FROM digest_schedule WHERE id=1")
+    .first<{ digestTime: string; timezone: string }>();
+  if (!schedule) throw new Error("Missing shared digest schedule");
+  return schedule;
+}
+
 export async function listNotificationTypes(db: D1Database): Promise<NotificationType[]> {
   const rows = await db.prepare(`
     SELECT t.id, t.code, t.name, t.description, r.role
@@ -30,16 +37,16 @@ export async function listNotificationTypes(db: D1Database): Promise<Notificatio
 }
 
 export async function getNotificationSettings(db: D1Database, userId: number): Promise<NotificationSettings> {
-  const [settings, types, prefs] = await Promise.all([
-    db.prepare("SELECT email_enabled, digest_time, timezone FROM notification_settings WHERE user_id = ?").bind(userId).first<{ email_enabled: number; digest_time: string; timezone: string }>(),
+  const [schedule, settings, types, prefs] = await Promise.all([
+    getDigestSchedule(db),
+    db.prepare("SELECT email_enabled FROM notification_settings WHERE user_id = ?").bind(userId).first<{ email_enabled: number }>(),
     listNotificationTypes(db),
     db.prepare("SELECT t.code, p.enabled FROM notification_preferences p INNER JOIN notification_types t ON t.id = p.notification_type_id WHERE p.user_id = ?").bind(userId).all<{ code: string; enabled: number }>(),
   ]);
   const enabled = new Map(prefs.results.map((row) => [row.code, row.enabled === 1]));
   return {
     emailEnabled: settings ? settings.email_enabled === 1 : true,
-    digestTime: settings?.digest_time ?? "08:00",
-    timezone: settings?.timezone ?? "Europe/Budapest",
+    ...schedule,
     preferences: Object.fromEntries(types.map((type) => [type.code, enabled.get(type.code) ?? true])),
   };
 }
@@ -47,15 +54,17 @@ export async function getNotificationSettings(db: D1Database, userId: number): P
 export async function saveNotificationSettings(
   db: D1Database,
   userId: number,
-  settings: NotificationSettings,
+  settings: Pick<NotificationSettings, "emailEnabled" | "preferences">,
+  schedule?: Pick<NotificationSettings, "digestTime" | "timezone">,
 ): Promise<void> {
   const now = new Date().toISOString();
   const statements = [db.prepare(`
-    INSERT INTO notification_settings (user_id, email_enabled, digest_time, timezone, updated_at)
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET email_enabled = excluded.email_enabled,
-      digest_time = excluded.digest_time, timezone = excluded.timezone, updated_at = excluded.updated_at
-  `).bind(userId, settings.emailEnabled ? 1 : 0, settings.digestTime, settings.timezone, now)];
+    INSERT INTO notification_settings (user_id, email_enabled, updated_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET email_enabled = excluded.email_enabled, updated_at = excluded.updated_at
+  `).bind(userId, settings.emailEnabled ? 1 : 0, now)];
+  if (schedule) statements.push(db.prepare("UPDATE digest_schedule SET digest_time=?, timezone=? WHERE id=1")
+    .bind(schedule.digestTime, schedule.timezone));
   for (const [code, enabled] of Object.entries(settings.preferences)) {
     statements.push(db.prepare(`
       INSERT INTO notification_preferences (user_id, notification_type_id, enabled, created_at, updated_at)

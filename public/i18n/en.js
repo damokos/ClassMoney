@@ -264,7 +264,7 @@ const en = {
     unread: "Unread",
     read: "Read",
     deliveryFailed: "Email delivery failed; it will be retried with the next digest.",
-    digestTimeHelp: "The send time uses local time and can be set in five-minute increments.",
+    digestTimeHelp: "One schedule applies to everyone. Parent representatives can change it in five-minute increments.",
     eventTitles: {
       OVERDUE_REMINDER: "Overdue payment",
       CHARGE_ASSIGNED_OR_CANCELLED_FOR_MY_CHILD: "Payment item for your child",

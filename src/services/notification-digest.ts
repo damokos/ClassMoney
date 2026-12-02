@@ -1,4 +1,4 @@
-import { createNotificationEvents } from "../db/repositories/notifications";
+import { createNotificationEvents, getDigestSchedule } from "../db/repositories/notifications";
 import { loadDigestTemplates, renderDigest } from "./digest-renderer";
 import type { Env } from "../types/env";
 
@@ -35,15 +35,11 @@ async function createDueSoonEvents(env: Env): Promise<void> {
   ).catch((error) => console.error("Unable to create due-soon notification", charge.id, error))));
 }
 
-async function sendUserDigest(env: Env, user: { id: number; email: string; digest_time: string; timezone: string }, currentTime: Date): Promise<void> {
+async function sendUserDigest(env: Env, user: { id: number; email: string }, currentTime: Date): Promise<void> {
   const apiKey = env.BREVO_API_KEY;
   if (!apiKey) return;
   const senderEmail = env.BREVO_SENDER_EMAIL;
   if (!senderEmail) return;
-  let clock: string;
-  try { clock = localClock(currentTime, user.timezone); }
-  catch (error) { console.error("Invalid digest timezone", user.id, error); return; }
-  if (clock !== user.digest_time) return;
   const events = await env.DB.prepare(`
     SELECT e.id, t.code, e.class_id AS classId, e.entity_type AS entityType,
       e.entity_id AS entityId, e.payload
@@ -154,14 +150,14 @@ async function sendUserDigest(env: Env, user: { id: number; email: string; diges
 export async function runNotificationDigest(env: Env, currentTime = new Date()): Promise<void> {
   await createDueSoonEvents(env);
   if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL) return;
+  const schedule = await getDigestSchedule(env.DB);
+  if (localClock(currentTime, schedule.timezone) !== schedule.digestTime) return;
   const users = await env.DB.prepare(`
-    SELECT u.id, u.email,
-      COALESCE(s.digest_time, '08:00') AS digest_time,
-      COALESCE(s.timezone, 'Europe/Budapest') AS timezone
+    SELECT u.id, u.email
     FROM users u
     LEFT JOIN notification_settings s ON s.user_id = u.id
     WHERE COALESCE(s.email_enabled, 1) = 1 AND u.active = 1
-  `).all<{ id: number; email: string; digest_time: string; timezone: string }>();
+  `).all<{ id: number; email: string }>();
   await Promise.all(users.results.map((user) => sendUserDigest(env, user, currentTime).catch((error) => {
     console.error("Unable to process notification digest", user.id, error);
   })));
